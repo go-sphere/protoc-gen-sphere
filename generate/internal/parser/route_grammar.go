@@ -27,7 +27,7 @@ import (
 // generate/http/testdata/golden/route_grammar.golden, and both repositories
 // test their implementation against it, so change httpx first and copy the file
 // verbatim. The per-adapter behavior quoted in the violation details was
-// measured against the httpx v0.0.6 adapters.
+// measured against the httpx v0.1.0 adapters.
 
 // RouteViolationKind classifies the ways a route can fall outside the grammar.
 type RouteViolationKind int
@@ -166,11 +166,16 @@ func RouteViolations(route string) []RouteViolation {
 				report(RouteViolationWildcardMidSegment, seg,
 					"segment `%s` has a '*' that does not start its own path segment; %s",
 					seg, panicsEverywhere)
-			case name == "" || strings.HasPrefix(name, ":"):
+			case name == "":
+				report(RouteViolationUnnamedParam, seg,
+					"parameter `%s` has no name; ginx, hertzx and stdx panic at registration, "+
+						"and echox and fiberx key the captured segment under the empty string",
+					seg)
+			case strings.HasPrefix(name, ":"):
 				report(RouteViolationUnnamedParam, seg,
 					"parameter `%s` has no name; ginx and hertzx panic at registration, "+
-						"and echox, fiberx and stdx key the captured segment under the empty string",
-					seg)
+						"echox and stdx name the parameter `%s`, and fiberx matches no request",
+					seg, name)
 			case strings.Contains(name, ":"):
 				report(RouteViolationColonAfterParam, seg,
 					"parameter segment `%s` contains a second ':'; ginx and hertzx panic at registration, "+

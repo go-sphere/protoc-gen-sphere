@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Fixed
+
+- The errors for a parameter without a name (`/v1/:`, `/v1/::x`) describe what
+  the current httpx adapters do with it. `stdx` panics on `/v1/:`; the message
+  said it registers the route.
+
 ## v0.0.7 (2026-11-19)
 
 ### Added
