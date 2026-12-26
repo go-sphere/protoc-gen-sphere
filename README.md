@@ -477,3 +477,7 @@ In the generated Swagger documentation:
 ## Customization Options
 
 All the configuration flags allow you to customize the generated code to work with different frameworks and response types. The default configuration is optimized for the sphere framework with Gin router.
+
+## License
+
+**protoc-gen-sphere** is released under the MIT license. [See LICENSE](LICENSE) for details.
