@@ -15,6 +15,18 @@ type ParamsField struct {
 	Name     string
 	Wildcard bool
 	Field    *protogen.Field
+	// Binder reads a FORM message field from the request; nil for the fields
+	// BindForm decodes.
+	Binder *FieldBinder
+}
+
+// FieldBinder is a user function that reads one message field of a request:
+//
+//	func(ctx httpx.Context, name string) (*T, error)
+type FieldBinder struct {
+	Func protogen.GoIdent
+	// SwaggerType documents the field: "file" or a Swagger primitive.
+	SwaggerType string
 }
 
 func HeaderParams(m *protogen.Method) ([]ParamsField, error) {
@@ -172,7 +184,9 @@ func QueryParams(m *protogen.Method, method string, pathVars []ParamsField) ([]P
 	return fields, nil
 }
 
-func FormParams(m *protogen.Method) ([]ParamsField, error) {
+// FormParams returns the FORM fields of the request. A singular message field is
+// accepted when binders has an entry for the full name of its message.
+func FormParams(m *protogen.Method, binders map[protoreflect.FullName]FieldBinder) ([]ParamsField, error) {
 	var fields []ParamsField
 	for _, field := range m.Input.Fields {
 		if isRealOneofMember(field) {
@@ -180,16 +194,24 @@ func FormParams(m *protogen.Method) ([]ParamsField, error) {
 		}
 		name := string(field.Desc.Name())
 		if checkBindingLocation(m.Input, field, bindingpb.BindingLocation_BINDING_LOCATION_FORM) {
-			if err := checkFormBindable(m, field); err != nil {
+			param := ParamsField{Name: name, Field: field}
+			if binder, ok := fieldBinderOf(field, binders); ok {
+				param.Binder = &binder
+			} else if err := checkFormBindable(m, field); err != nil {
 				return nil, err
 			}
-			fields = append(fields, ParamsField{
-				Name:  name,
-				Field: field,
-			})
+			fields = append(fields, param)
 		}
 	}
 	return fields, nil
+}
+
+func fieldBinderOf(field *protogen.Field, binders map[protoreflect.FullName]FieldBinder) (FieldBinder, bool) {
+	if field.Message == nil || field.Desc.Cardinality() == protoreflect.Repeated {
+		return FieldBinder{}, false
+	}
+	binder, ok := binders[field.Message.Desc.FullName()]
+	return binder, ok
 }
 
 // isRealOneofMember reports whether field belongs to a real (non-synthetic)
@@ -288,20 +310,20 @@ func checkScalarBindable(m *protogen.Method, field *protogen.Field, location str
 	if isScalarBindable(field) {
 		return nil
 	}
-	return notBindableError(m, field, location, "scalar and enum")
+	return notBindableError(m, field, location, "scalar and enum types")
 }
 
 // checkFormBindable is checkScalarBindable for FORM, which takes bytes as well:
-// a form value can be any text, and a bytes field documents an uploaded file.
+// a form value can be any text. Fields with a FieldBinder are not checked.
 func checkFormBindable(m *protogen.Method, field *protogen.Field) error {
 	if isScalarBindable(field) || field.Desc.Kind() == protoreflect.BytesKind {
 		return nil
 	}
-	return notBindableError(m, field, "FORM", "scalar, enum and bytes")
+	return notBindableError(m, field, "FORM", "scalar, enum and bytes types, and singular messages with a field_binder,")
 }
 
 func notBindableError(m *protogen.Method, field *protogen.Field, location, supported string) error {
-	return fmt.Errorf("method `%s.%s` field `%s` of type `%s` cannot be bound to %s: only %s types are supported there. File: `%s`, Message: `%s`",
+	return fmt.Errorf("method `%s.%s` field `%s` of type `%s` cannot be bound to %s: only %s are supported there. File: `%s`, Message: `%s`",
 		m.Parent.Desc.Name(),
 		m.Desc.Name(),
 		field.Desc.Name(),

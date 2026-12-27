@@ -4,11 +4,14 @@ import (
 	"errors"
 	"fmt"
 	"go/token"
+	"slices"
 	"strings"
 	"unicode"
 
+	"github.com/go-sphere/protoc-gen-sphere/generate/internal/parser"
 	"github.com/go-sphere/protoc-gen-sphere/generate/internal/template"
 	"google.golang.org/protobuf/compiler/protogen"
+	"google.golang.org/protobuf/reflect/protoreflect"
 )
 
 const (
@@ -40,6 +43,10 @@ const (
 	DefaultStreamType        = defaultHTTPzPackage + ";SSEStream"
 )
 
+// FieldBinder names the function that reads one message field of a request and
+// the Swagger type that documents it. See ParseFieldBinder.
+type FieldBinder = parser.FieldBinder
+
 // Config controls HTTP server code generation.
 type Config struct {
 	OmitEmpty       bool
@@ -69,6 +76,11 @@ type Config struct {
 	StreamType      protogen.GoIdent
 	ContextLoadFunc string
 
+	// FieldBinders holds the function that reads a FORM field of a message
+	// type, by the full name of the message. A message without one cannot be
+	// bound to FORM.
+	FieldBinders map[protoreflect.FullName]FieldBinder
+
 	// PluginVersion is recorded in the generated file header
 	// ("// - protoc-gen-sphere <PluginVersion>"). main.go sets it from the
 	// binary's version; an empty value renders as "(unknown)". It does not
@@ -90,6 +102,7 @@ type fileConfig struct {
 	serverHandlerFunc string
 	streamHandlerFunc protogen.GoIdent
 	streamType        protogen.GoIdent
+	fieldBinders      map[protoreflect.FullName]FieldBinder
 	// methodSets tracks the per-file duplicate count for each method GoName so
 	// MethodDesc.Num stays deterministic. It is scoped to a single generated file
 	// (created in generateFileContent) instead of a package global.
@@ -112,6 +125,31 @@ func ParseGoIdent(raw string) (protogen.GoIdent, error) {
 		GoName:       goName,
 		GoImportPath: protogen.GoImportPath(importPath),
 	}, nil
+}
+
+// fieldBinderSwaggerTypes are the types swag accepts for one form field.
+var fieldBinderSwaggerTypes = []string{"file", "string", "integer", "number", "boolean"}
+
+// ParseFieldBinder parses "message.FullName=import/path;Func", optionally
+// followed by "=swagger-type" (default "string"; "file" for an upload).
+func ParseFieldBinder(raw string) (protoreflect.FullName, FieldBinder, error) {
+	message, rest, ok := strings.Cut(raw, "=")
+	name := protoreflect.FullName(message)
+	if !ok || !name.IsValid() {
+		return "", FieldBinder{}, fmt.Errorf("invalid field_binder %q, expected 'message.FullName=import/path;Func[=swagger-type]'", raw)
+	}
+	ident, swaggerType, ok := strings.Cut(rest, "=")
+	if !ok {
+		swaggerType = "string"
+	}
+	if !slices.Contains(fieldBinderSwaggerTypes, swaggerType) {
+		return "", FieldBinder{}, fmt.Errorf("invalid field_binder %q: swagger type %q is not one of %s", raw, swaggerType, strings.Join(fieldBinderSwaggerTypes, ", "))
+	}
+	fn, err := ParseGoIdent(ident)
+	if err != nil {
+		return "", FieldBinder{}, fmt.Errorf("invalid field_binder %q: %w", raw, err)
+	}
+	return name, FieldBinder{Func: fn, SwaggerType: swaggerType}, nil
 }
 
 // Validate checks that all required generator identifiers are configured.
@@ -165,5 +203,6 @@ func DefaultConfig() *Config {
 		StreamHandlerFunc: mustIdent(DefaultStreamHandlerFunc),
 		StreamType:        mustIdent(DefaultStreamType),
 		ContextLoadFunc:   DefaultContextLoadFunc,
+		FieldBinders:      map[protoreflect.FullName]FieldBinder{},
 	}
 }

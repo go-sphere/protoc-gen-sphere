@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/go-sphere/protoc-gen-sphere/generate/internal/testutil"
+	"google.golang.org/protobuf/compiler/protogen"
 )
 
 var updateGolden = flag.Bool("update-golden", false, "update golden files")
@@ -113,6 +114,22 @@ func goldenCases() []goldenCase {
 			protoName:  "custom_verb.proto",
 			wantFile:   true,
 			goldenFile: "testdata/golden/custom_verb.sphere.pb.go",
+		},
+		{
+			// FORM fields of a message type, read by a configured function.
+			name:       "field_binder",
+			pbFile:     "testdata/pb/field_binder.pb",
+			protoName:  "field_binder.proto",
+			wantFile:   true,
+			goldenFile: "testdata/golden/field_binder.sphere.pb.go",
+			config: func() *Config {
+				c := DefaultConfig()
+				c.FieldBinders["testdata.upload.v1.File"] = FieldBinder{
+					Func:        protogen.GoIdent{GoName: "Bind", GoImportPath: "github.com/example/app/formfile"},
+					SwaggerType: "file",
+				}
+				return c
+			},
 		},
 		{
 			name:      "no_http",

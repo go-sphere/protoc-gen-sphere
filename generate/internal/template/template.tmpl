@@ -37,6 +37,9 @@ func _{{$svrType}}_{{.Name}}{{.Num}}_HTTP_Handler(srv {{$svrType}}HTTPServer) {{
 	return {{.HandlerWrapperFunc}}(func(ctx {{$packageDesc.ContextType}}) ({{.Response}}, error) {
 	{{- end}}
 		var in {{.Request}}
+		{{- if .FormBinders}}
+		var err error
+		{{- end}}
 		{{- if .HasBody}}
 		if err := ctx.BindJSON(&in{{.Body}}); err != nil && !{{$packageDesc.ErrorsIsFunc}}(err, {{$packageDesc.EOFVar}}) {
 			return {{.ResponseZero}}, err
@@ -55,6 +58,12 @@ func _{{$svrType}}_{{.Name}}{{.Num}}_HTTP_Handler(srv {{$svrType}}HTTPServer) {{
 		{{- if .HasForm}}
 		if err := ctx.BindForm(&in); err != nil {
 			return {{.ResponseZero}}, err
+		}
+		{{- end}}
+		{{- $zero := .ResponseZero}}
+		{{- range .FormBinders}}
+		if in.{{.GoName}}, err = {{.Func}}(ctx, {{goString .Name}}); err != nil {
+			return {{$zero}}, err
 		}
 		{{- end}}
 		{{- if .HasVars}}

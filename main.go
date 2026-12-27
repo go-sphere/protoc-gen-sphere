@@ -6,6 +6,7 @@ import (
 
 	"github.com/go-sphere/protoc-gen-sphere/generate/http"
 	"google.golang.org/protobuf/compiler/protogen"
+	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/types/pluginpb"
 )
 
@@ -31,9 +32,12 @@ var (
 	serverHandlerFunc = flag.String("server_handler_func", http.DefaultServerHandlerFunc, "server handler func, must support generic")
 	streamHandlerFunc = flag.String("stream_handler_func", http.DefaultStreamHandlerFunc, "server-streaming handler wrapper func, must support generic")
 	streamType        = flag.String("stream_type", http.DefaultStreamType, "server-streaming prepare result type, must support generic")
+
+	fieldBinders = map[protoreflect.FullName]http.FieldBinder{}
 )
 
 func main() {
+	flag.Func("field_binder", "function that reads FORM fields of a message type, 'message.FullName=import/path;Func[=swagger-type]'; repeatable", addFieldBinder)
 	flag.Parse()
 	if *showVersion {
 		fmt.Printf("protoc-gen-sphere %s\n", version)
@@ -42,6 +46,18 @@ func main() {
 	protogen.Options{
 		ParamFunc: flag.CommandLine.Set,
 	}.Run(run)
+}
+
+func addFieldBinder(raw string) error {
+	message, binder, err := http.ParseFieldBinder(raw)
+	if err != nil {
+		return err
+	}
+	if _, ok := fieldBinders[message]; ok {
+		return fmt.Errorf("field_binder for %s is given twice", message)
+	}
+	fieldBinders[message] = binder
+	return nil
 }
 
 func run(plugin *protogen.Plugin) error {
@@ -115,6 +131,7 @@ func extractConfig() (*http.Config, error) {
 	cfg.StreamHandlerFunc = parsedStreamHandlerFunc
 	cfg.StreamType = parsedStreamType
 	cfg.ContextLoadFunc = *contextLoadFunc
+	cfg.FieldBinders = fieldBinders
 	cfg.PluginVersion = "v" + version
 	if err := cfg.Validate(); err != nil {
 		return nil, err

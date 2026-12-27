@@ -1,0 +1,49 @@
+syntax = "proto3";
+
+package testdata.fieldbinder.v1;
+
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "sphere/binding/binding.proto";
+import "upload.proto";
+
+option go_package = "github.com/go-sphere/protoc-gen-sphere/generate/http/testdata/gen/fieldbinderv1;fieldbinderv1";
+
+service FieldBinderService {
+  // UploadAvatar takes files next to form and path values.
+  rpc UploadAvatar(UploadAvatarRequest) returns (UploadResponse) {
+    option (google.api.http) = {post: "/api/users/{user_id}/avatar"};
+  }
+  // UploadFile takes a file only, so there is nothing for BindForm.
+  rpc UploadFile(UploadFileRequest) returns (UploadResponse) {
+    option (google.api.http) = {post: "/api/files"};
+  }
+  // UploadName returns a scalar, whose zero value is not nil.
+  rpc UploadName(UploadFileRequest) returns (UploadResponse) {
+    option (google.api.http) = {
+      post: "/api/files/name"
+      response_body: "name"
+    };
+  }
+  // ImportFile streams its progress.
+  rpc ImportFile(UploadFileRequest) returns (stream UploadResponse) {
+    option (google.api.http) = {post: "/api/files/import"};
+  }
+}
+
+message UploadAvatarRequest {
+  option (sphere.binding.default_location) = BINDING_LOCATION_FORM;
+
+  int64 user_id = 1 [(sphere.binding.location) = BINDING_LOCATION_URI];
+  testdata.upload.v1.File avatar = 2 [(buf.validate.field).required = true];
+  optional testdata.upload.v1.File cover_image = 3;
+  string caption = 4;
+}
+
+message UploadFileRequest {
+  testdata.upload.v1.File file = 1 [(sphere.binding.location) = BINDING_LOCATION_FORM];
+}
+
+message UploadResponse {
+  string name = 1;
+}

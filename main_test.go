@@ -28,6 +28,27 @@ func TestExtractConfig(t *testing.T) {
 	}
 }
 
+func TestAddFieldBinder(t *testing.T) {
+	t.Cleanup(func() { clear(fieldBinders) })
+	const file = "upload.v1.File=example.com/app/formfile;Bind=file"
+	if err := addFieldBinder(file); err != nil {
+		t.Fatal(err)
+	}
+	if err := addFieldBinder("upload.v1.Image=example.com/app/formfile;BindImage"); err != nil {
+		t.Fatal(err)
+	}
+	if err := addFieldBinder(file); err == nil {
+		t.Error("a second binder for one message: no error")
+	}
+	cfg, err := extractConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cfg.FieldBinders) != 2 || cfg.FieldBinders["upload.v1.File"].Func.GoName != "Bind" {
+		t.Errorf("FieldBinders = %+v", cfg.FieldBinders)
+	}
+}
+
 func TestVersionFlag(t *testing.T) {
 	binPath := filepath.Join(t.TempDir(), "protoc-gen-sphere")
 	build := exec.CommandContext(t.Context(), "go", "build", "-o", binPath, ".")

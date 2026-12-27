@@ -92,6 +92,7 @@ func generateFileContent(plugin *protogen.Plugin, file *protogen.File, gen *prot
 		serverHandlerFunc: fileGen.QualifiedUsedGoIdent(cfg.ServerHandlerFunc),
 		streamHandlerFunc: cfg.StreamHandlerFunc,
 		streamType:        cfg.StreamType,
+		fieldBinders:      cfg.FieldBinders,
 		methodSets:        make(map[string]int),
 	}
 

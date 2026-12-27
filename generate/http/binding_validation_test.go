@@ -6,6 +6,7 @@ import (
 	"github.com/go-sphere/protoc-gen-sphere/generate/internal/parser"
 	"github.com/go-sphere/protoc-gen-sphere/generate/internal/testutil"
 	"google.golang.org/protobuf/compiler/protogen"
+	"google.golang.org/protobuf/reflect/protoreflect"
 )
 
 // TestBindingLocationKindValidation verifies that requests the generated
@@ -73,10 +74,10 @@ func TestBindingLocationKindValidation(t *testing.T) {
 			name:   "message bound to FORM",
 			method: "FormMessage",
 			invoke: func(method *protogen.Method) error {
-				_, err := parser.FormParams(method)
+				_, err := parser.FormParams(method, nil)
 				return err
 			},
-			wantErr: "method `InvalidService.FormMessage` field `inner` of type `message` cannot be bound to FORM: only scalar, enum and bytes types are supported there. File: `invalid_binding.proto`, Message: `FormMessageRequest`",
+			wantErr: "method `InvalidService.FormMessage` field `inner` of type `message` cannot be bound to FORM: only scalar, enum and bytes types, and singular messages with a field_binder, are supported there. File: `invalid_binding.proto`, Message: `FormMessageRequest`",
 		},
 		{
 			name:   "FORM on GET",
@@ -155,6 +156,16 @@ func TestBindingLocationKindValidation(t *testing.T) {
 			}
 		})
 	}
+
+	t.Run("repeated message bound to FORM has no binder", func(t *testing.T) {
+		binders := map[protoreflect.FullName]parser.FieldBinder{"testdata.invalid.v1.Inner": {SwaggerType: "file"}}
+		if _, err := parser.FormParams(methods["FormMessage"], binders); err != nil {
+			t.Fatalf("singular message with a binder: %v", err)
+		}
+		if _, err := parser.FormParams(methods["FormRepeatedMessage"], binders); err == nil {
+			t.Fatal("repeated message with a binder: no error")
+		}
+	})
 
 	t.Run("whole file generation fails fast", func(t *testing.T) {
 		// GenerateFile must surface the first binding error rather than emitting a

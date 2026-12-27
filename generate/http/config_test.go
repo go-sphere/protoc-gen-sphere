@@ -50,6 +50,32 @@ func TestParseGoIdent(t *testing.T) {
 	}
 }
 
+func TestParseFieldBinder(t *testing.T) {
+	const fn = "example.com/app/formfile;Bind"
+	for raw, wantType := range map[string]string{
+		"upload.v1.File=" + fn:           "string",
+		"upload.v1.File=" + fn + "=file": "file",
+	} {
+		message, got, err := ParseFieldBinder(raw)
+		if err != nil {
+			t.Errorf("%q: %v", raw, err)
+			continue
+		}
+		want := FieldBinder{Func: protogen.GoIdent{GoName: "Bind", GoImportPath: "example.com/app/formfile"}, SwaggerType: wantType}
+		if message != "upload.v1.File" || got != want {
+			t.Errorf("%q: got %s %+v, want %+v", raw, message, got, want)
+		}
+	}
+	for _, raw := range []string{
+		"", "upload.v1.File", fn, "=" + fn, ".upload.v1.File=" + fn, "upload.v1.File=Bind",
+		"upload.v1.File=" + fn + "=", "upload.v1.File=" + fn + "=files",
+	} {
+		if _, _, err := ParseFieldBinder(raw); err == nil {
+			t.Errorf("%q: no error", raw)
+		}
+	}
+}
+
 func TestDefaultConfig(t *testing.T) {
 	cfg := DefaultConfig()
 	if err := cfg.Validate(); err != nil {

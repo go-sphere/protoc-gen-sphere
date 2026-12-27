@@ -90,10 +90,16 @@ func buildOperation(g *GeneratedFile, m *protogen.Method, config *SwagParams) *s
 
 	addParams := func(fields []ParamsField, location swagspec.Location) {
 		for _, param := range fields {
+			var typ string
+			if param.Binder != nil {
+				typ = param.Binder.SwaggerType
+			} else {
+				typ = ProtoTypeToSwaggerParamType(g, param.Field)
+			}
 			op.Params = append(op.Params, swagspec.Param{
 				Name:        param.Name,
 				In:          location,
-				Type:        ProtoTypeToSwaggerParamType(g, param.Field),
+				Type:        typ,
 				Required:    isFieldRequired(param.Field, false),
 				Description: param.Name,
 			})

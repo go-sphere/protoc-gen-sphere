@@ -2,9 +2,16 @@
 
 ## Unreleased
 
+### Added
+
+- `field_binder=message.FullName=import/path;Func[=swagger-type]` names a function
+  of the project that reads the `FORM` fields of a message type, such as an
+  uploaded file. Needs a protoc-gen-sphere-binding that accepts such a field.
+
 ### Changed
 
-- **BREAKING**: a `map` or `message` field bound to `FORM` fails generation; the
+- **BREAKING**: a `map` or `message` field bound to `FORM` fails generation,
+  unless a `field_binder` reads the message; the
   form decoder of `stdx` no longer reads nested keys. Flatten the fields, or use
   `JSON`. `bytes` stays allowed. The shared `scalar_bindability` table changes
   with protoc-gen-sphere-binding.

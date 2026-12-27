@@ -38,6 +38,9 @@ service InvalidService {
   rpc FormMessage(FormMessageRequest) returns (Empty) {
     option (google.api.http) = {post: "/api/fm"};
   }
+  rpc FormRepeatedMessage(FormRepeatedMessageRequest) returns (Empty) {
+    option (google.api.http) = {post: "/api/frm"};
+  }
   rpc FormOnGet(FormOnGetRequest) returns (Empty) {
     option (google.api.http) = {get: "/api/f"};
   }
@@ -110,6 +113,10 @@ message QueryTimestampRequest {
 // A form value has no syntax for the fields of a message.
 message FormMessageRequest {
   Inner inner = 1 [(sphere.binding.location) = BINDING_LOCATION_FORM];
+}
+
+message FormRepeatedMessageRequest {
+  repeated Inner inner = 1 [(sphere.binding.location) = BINDING_LOCATION_FORM];
 }
 
 // A GET request has no form payload to bind from.

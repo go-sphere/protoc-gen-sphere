@@ -11,6 +11,7 @@ import (
 	"github.com/go-sphere/protoc-gen-sphere/generate/internal/testutil"
 	"google.golang.org/protobuf/compiler/protogen"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/reflect/protoreflect"
 )
 
 // Shared with protoc-gen-sphere-binding; the descriptor is built by `make
@@ -57,18 +58,26 @@ func TestScalarBindabilityContract(t *testing.T) {
 	}
 }
 
-type paramsCollector func(*protogen.Method, string) ([]ParamsField, error)
+type fieldBinders = map[protoreflect.FullName]FieldBinder
+
+type paramsCollector func(*protogen.Method, string, fieldBinders) ([]ParamsField, error)
 
 func scalarBindabilityCollector(loc bindingpb.BindingLocation) (string, paramsCollector) {
 	switch loc {
 	case bindingpb.BindingLocation_BINDING_LOCATION_QUERY:
-		return "query", func(m *protogen.Method, _ string) ([]ParamsField, error) { return QueryParams(m, "POST", nil) }
+		return "query", func(m *protogen.Method, _ string, _ fieldBinders) ([]ParamsField, error) {
+			return QueryParams(m, "POST", nil)
+		}
 	case bindingpb.BindingLocation_BINDING_LOCATION_URI:
-		return "uri", func(m *protogen.Method, name string) ([]ParamsField, error) { return URIParams(m, "/x/:"+name) }
+		return "uri", func(m *protogen.Method, name string, _ fieldBinders) ([]ParamsField, error) {
+			return URIParams(m, "/x/:"+name)
+		}
 	case bindingpb.BindingLocation_BINDING_LOCATION_HEADER:
-		return "header", func(m *protogen.Method, _ string) ([]ParamsField, error) { return HeaderParams(m) }
+		return "header", func(m *protogen.Method, _ string, _ fieldBinders) ([]ParamsField, error) { return HeaderParams(m) }
 	case bindingpb.BindingLocation_BINDING_LOCATION_FORM:
-		return "form", func(m *protogen.Method, _ string) ([]ParamsField, error) { return FormParams(m) }
+		return "form", func(m *protogen.Method, _ string, binders fieldBinders) ([]ParamsField, error) {
+			return FormParams(m, binders)
+		}
 	}
 	return "", nil
 }
@@ -91,17 +100,25 @@ func scalarBindabilityDecision(t *testing.T, m *protogen.Method, field *protogen
 	method := *m
 	method.Input = &input
 
-	params, err := collect(&method, string(f.Desc.Name()))
+	decision := "accept"
+	params, err := collect(&method, string(f.Desc.Name()), nil)
 	if err != nil {
 		if !strings.Contains(err.Error(), "cannot be bound to") {
 			t.Fatalf("%s.%s: unexpected error: %v", m.Input.Desc.Name(), f.Desc.Name(), err)
 		}
-		return "reject"
+		if f.Message == nil {
+			return "reject"
+		}
+		decision = "binder"
+		params, err = collect(&method, string(f.Desc.Name()), fieldBinders{f.Message.Desc.FullName(): {}})
+		if err != nil {
+			return "reject"
+		}
 	}
 	if len(params) != 1 || params[0].Field != &f {
 		t.Fatalf("%s.%s: accepted but not collected (got %d params)", m.Input.Desc.Name(), f.Desc.Name(), len(params))
 	}
-	return "accept"
+	return decision
 }
 
 // readScalarBindabilityTable returns the non-comment rows of the shared table

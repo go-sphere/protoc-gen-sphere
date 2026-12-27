@@ -37,10 +37,11 @@ The behavior of `protoc-gen-sphere` can be customized with the following paramet
 | `server_handler_func` | Wrapper function that adapts the generated handler to the response model; must support generics.                    | `github.com/go-sphere/sphere/server/httpz;WithJson`         |
 | `stream_handler_func` | Wrapper function for server-streaming (SSE) handlers; must support generics.                                        | `github.com/go-sphere/sphere/server/httpz;WithSSE`          |
 | `stream_type`         | Generic stream type returned by the prepare phase of a streaming handler.                                            | `github.com/go-sphere/sphere/server/httpz;SSEStream`        |
+| `field_binder`        | Function that reads the `FORM` fields of a message type, as `message.FullName=import/path;Func[=swagger-type]`. Repeatable; see [Field Binders](#field-binders-and-file-uploads). | none |
 
 > Request binding no longer uses standalone `parse_*_func` flags. Binding is performed through methods on the
 > configured `context_type` (`BindJSON` / `BindQuery` / `BindURI` / `BindHeader` / `BindForm`), so customizing the
-> binding behavior is done via `context_type`.
+> binding behavior is done via `context_type`, or via `field_binder` for the `FORM` fields of a message type.
 
 
 ## Usage with Buf
@@ -443,8 +444,84 @@ Fields can be bound to different parts of the HTTP request using sphere binding 
 > Marking a `map`, `bytes` or `message` field with one of these locations is a generation-time error, well-known types
 > such as `Timestamp`, `Duration` and `wrapperspb.*Value` included: the httpx query/uri/header decoders cannot read
 > them from a single token. Use a scalar (for example `int64` Unix seconds or a proto3 `optional` scalar), or `JSON`
-> (or `FORM` for `bytes`). `FORM` accepts scalar, enum and `bytes` fields; an uploaded file is read with
-> `ctx.FormFile`, not from the field.
+> (or `FORM` for `bytes`). `FORM` accepts scalar, enum and `bytes` fields, and a singular `message` field with a
+> [field binder](#field-binders-and-file-uploads). A `bytes` field takes the text of a form value; it does not receive
+> an uploaded file.
+
+### Field Binders and File Uploads
+
+A `field_binder` names a function of your project that reads the `FORM` fields of one message type. This is how a
+handler takes an uploaded file, without a change to the generator:
+
+```protobuf
+package upload.v1;
+
+message File {
+  string filename = 1;
+  string content_type = 2; // as the client declares it: do not trust it
+  bytes content = 3;
+}
+```
+
+```protobuf
+message UploadAvatarRequest {
+  option (sphere.binding.default_location) = BINDING_LOCATION_FORM;
+
+  upload.v1.File avatar = 1 [(buf.validate.field).required = true];
+  string caption = 2;
+}
+```
+
+```go
+package formfile
+
+// Bind reads the first file of the form field name; it returns nil when there
+// is none.
+func Bind(ctx httpx.Context, name string) (*uploadv1.File, error) {
+	form, err := ctx.MultipartForm()
+	if err != nil {
+		return nil, err
+	}
+	files := form.File[name]
+	if len(files) == 0 {
+		return nil, nil
+	}
+	f, err := files[0].Open()
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = f.Close() }()
+	content, err := io.ReadAll(f)
+	if err != nil {
+		return nil, err
+	}
+	return &uploadv1.File{
+		Filename:    files[0].Filename,
+		ContentType: files[0].Header.Get("Content-Type"),
+		Content:     content,
+	}, nil
+}
+```
+
+```yaml
+  - local: protoc-gen-sphere
+    out: api
+    opt:
+      - paths=source_relative
+      - field_binder=upload.v1.File=github.com/example/app/internal/pkg/formfile;Bind=file
+```
+
+- The function is `func(ctx httpx.Context, name string) (*T, error)`, where `name` is the proto field name. It runs
+  after `BindForm` and before `BindURI` and validation, so `buf.validate` rules apply to its result.
+- Its error is returned as it is. Wrap a fault of the client in `httpx.BadRequestError`; an error without a status
+  answers 500. The errors of `ctx.MultipartForm` have one.
+- The Swagger type is `file`, `string` (default), `integer`, `number` or `boolean`.
+- Keep the message in a proto package without services. The generated handlers import the function, and the function
+  imports the message, so sharing a Go package with the handlers is an import cycle.
+- Only a singular field can have a binder. For several files, wrap them in a message of their own.
+- The file is held in memory, bounded by the body limit of the engine (`WithMaxBodySize`). Send large files straight
+  to the storage, or write the route by hand with `httpz.WithFormFileReader`.
+- `protoc-gen-sphere-binding` has to be a version that accepts a message bound to `FORM`.
 
 ### Oneof Fields
 

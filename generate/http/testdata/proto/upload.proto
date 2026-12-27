@@ -1,0 +1,14 @@
+syntax = "proto3";
+
+package testdata.upload.v1;
+
+import "buf/validate/validate.proto";
+
+option go_package = "github.com/go-sphere/protoc-gen-sphere/generate/http/testdata/gen/uploadv1;uploadv1";
+
+// File is a message that field_binder.proto binds with a function of its own.
+message File {
+  string filename = 1;
+  string content_type = 2;
+  bytes content = 3 [(buf.validate.field).bytes.max_len = 1048576];
+}

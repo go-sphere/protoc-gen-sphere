@@ -132,6 +132,25 @@ func TestValidateRejectsInvalidOperations(t *testing.T) {
 // block uses Go-primitive types only because resolving referenced types would
 // require scanning real Go source, which the golden/fixture tests already
 // cover end to end.
+func TestRoundTripFormFile(t *testing.T) {
+	op := validOperation()
+	op.Accept = "mpfd"
+	op.Params[3] = Param{Name: "avatar", In: LocationFormData, Type: "file", Required: true, Description: "avatar"}
+	block, err := op.Render()
+	if err != nil {
+		t.Fatal(err)
+	}
+	parsed := swag.NewOperation(swag.New())
+	for line := range strings.SplitSeq(block, "\n") {
+		if err := parsed.ParseComment(line, nil); err != nil {
+			t.Fatalf("swag rejected %q: %v", line, err)
+		}
+	}
+	if got := parsed.Parameters[3]; got.Type != "file" || got.In != "formData" || !got.Required {
+		t.Errorf("parsed %+v, want a required file in formData", got)
+	}
+}
+
 func TestRoundTripWithSwagParser(t *testing.T) {
 	op := validOperation()
 	block, err := op.Render()

@@ -44,7 +44,7 @@ func buildServiceDesc(g *parser.GeneratedFile, service *protogen.Service, cfg *f
 		if err := checkRequestOneof(method); err != nil {
 			return nil, err
 		}
-		forms, err := parser.FormParams(method)
+		forms, err := parser.FormParams(method, cfg.fieldBinders)
 		if err != nil {
 			return nil, err
 		}
@@ -286,6 +286,20 @@ func buildMethodDesc(g *parser.GeneratedFile, method *protogen.Method, rule *par
 		streamType = g.QualifiedUsedGoIdent(cfg.streamType)
 	}
 
+	hasForm := false
+	var formBinders []template.FieldBinder
+	for _, form := range forms {
+		if form.Binder == nil {
+			hasForm = true
+			continue
+		}
+		formBinders = append(formBinders, template.FieldBinder{
+			Name:   form.Name,
+			GoName: form.Field.GoName,
+			Func:   g.QualifiedUsedGoIdent(form.Binder.Func),
+		})
+	}
+
 	return &template.MethodDesc{
 		Name:         method.GoName,
 		OriginalName: string(method.Desc.Name()),
@@ -304,7 +318,8 @@ func buildMethodDesc(g *parser.GeneratedFile, method *protogen.Method, rule *par
 
 		HasVars:      len(vars) > 0,
 		HasQuery:     len(queries) > 0,
-		HasForm:      len(forms) > 0,
+		HasForm:      hasForm,
+		FormBinders:  formBinders,
 		HasBody:      hasBody,
 		HasHeader:    len(headers) > 0,
 		NeedValidate: needValidate,

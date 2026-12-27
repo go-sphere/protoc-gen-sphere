@@ -65,10 +65,13 @@ type MethodDesc struct {
 
 	HasVars      bool
 	HasQuery     bool
-	HasForm      bool
+	HasForm      bool // a FORM field that BindForm decodes
 	HasBody      bool
 	HasHeader    bool
 	NeedValidate bool
+
+	// FormBinders holds the FORM fields that a field_binder function reads.
+	FormBinders []FieldBinder
 
 	// IsServerStream marks a server-streaming method: the generated
 	// interface takes a push callback and the handler wraps a two-phase
@@ -85,6 +88,13 @@ type MethodDesc struct {
 
 	Body         string
 	ResponseBody string
+}
+
+// FieldBinder is one request field read by a field_binder function.
+type FieldBinder struct {
+	Name   string // proto field name, the name of the form field
+	GoName string // field of the request struct
+	Func   string // qualified func(ctx, name) (*T, error)
 }
 
 // PackageDesc contains the qualified package-level identifiers used by a
