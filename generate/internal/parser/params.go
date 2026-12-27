@@ -180,6 +180,9 @@ func FormParams(m *protogen.Method) ([]ParamsField, error) {
 		}
 		name := string(field.Desc.Name())
 		if checkBindingLocation(m.Input, field, bindingpb.BindingLocation_BINDING_LOCATION_FORM) {
+			if err := checkFormBindable(m, field); err != nil {
+				return nil, err
+			}
 			fields = append(fields, ParamsField{
 				Name:  name,
 				Field: field,
@@ -285,12 +288,26 @@ func checkScalarBindable(m *protogen.Method, field *protogen.Field, location str
 	if isScalarBindable(field) {
 		return nil
 	}
-	return fmt.Errorf("method `%s.%s` field `%s` of type `%s` cannot be bound to %s: only scalar and enum types are supported there. File: `%s`, Message: `%s`",
+	return notBindableError(m, field, location, "scalar and enum")
+}
+
+// checkFormBindable is checkScalarBindable for FORM, which takes bytes as well:
+// a form value can be any text, and a bytes field documents an uploaded file.
+func checkFormBindable(m *protogen.Method, field *protogen.Field) error {
+	if isScalarBindable(field) || field.Desc.Kind() == protoreflect.BytesKind {
+		return nil
+	}
+	return notBindableError(m, field, "FORM", "scalar, enum and bytes")
+}
+
+func notBindableError(m *protogen.Method, field *protogen.Field, location, supported string) error {
+	return fmt.Errorf("method `%s.%s` field `%s` of type `%s` cannot be bound to %s: only %s types are supported there. File: `%s`, Message: `%s`",
 		m.Parent.Desc.Name(),
 		m.Desc.Name(),
 		field.Desc.Name(),
 		fieldKindDesc(field),
 		location,
+		supported,
 		m.Parent.Location.SourceFile,
 		m.Input.Desc.Name(),
 	)

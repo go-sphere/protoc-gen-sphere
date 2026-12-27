@@ -10,7 +10,8 @@ option go_package = "github.com/go-sphere/protoc-gen-sphere/generate/http/testda
 
 // InvalidService collects requests the generated handler cannot bind: fields
 // bound to a location that cannot decode them (map / message / bytes /
-// well-known types bound to QUERY / URI / HEADER, FORM on GET), a real oneof
+// well-known types bound to QUERY / URI / HEADER, a message bound to FORM, FORM
+// on GET), a real oneof
 // in the request, and body / response_body selectors that are not top-level
 // fields. The plugin must reject these at generation time instead of emitting
 // an unusable binding. Each method is exercised individually by the validation
@@ -33,6 +34,9 @@ service InvalidService {
   }
   rpc QueryTimestamp(QueryTimestampRequest) returns (Empty) {
     option (google.api.http) = {get: "/api/t"};
+  }
+  rpc FormMessage(FormMessageRequest) returns (Empty) {
+    option (google.api.http) = {post: "/api/fm"};
   }
   rpc FormOnGet(FormOnGetRequest) returns (Empty) {
     option (google.api.http) = {get: "/api/f"};
@@ -101,6 +105,11 @@ message HeaderMapRequest {
 // Well-known types have no single-token form the httpx query decoders read.
 message QueryTimestampRequest {
   google.protobuf.Timestamp since = 1 [(sphere.binding.location) = BINDING_LOCATION_QUERY];
+}
+
+// A form value has no syntax for the fields of a message.
+message FormMessageRequest {
+  Inner inner = 1 [(sphere.binding.location) = BINDING_LOCATION_FORM];
 }
 
 // A GET request has no form payload to bind from.

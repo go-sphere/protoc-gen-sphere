@@ -443,7 +443,8 @@ Fields can be bound to different parts of the HTTP request using sphere binding 
 > Marking a `map`, `bytes` or `message` field with one of these locations is a generation-time error, well-known types
 > such as `Timestamp`, `Duration` and `wrapperspb.*Value` included: the httpx query/uri/header decoders cannot read
 > them from a single token. Use a scalar (for example `int64` Unix seconds or a proto3 `optional` scalar), or `JSON`
-> (or `FORM` for `bytes`/files).
+> (or `FORM` for `bytes`). `FORM` accepts scalar, enum and `bytes` fields; an uploaded file is read with
+> `ctx.FormFile`, not from the field.
 
 ### Oneof Fields
 

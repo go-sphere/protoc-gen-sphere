@@ -12,7 +12,8 @@ import (
 // handler cannot bind are rejected at generation time instead of silently
 // emitting a binding the runtime cannot satisfy: fields whose type has no
 // single-token form (map / message / bytes / well-known types) bound to QUERY /
-// URI / HEADER, FORM fields on GET, real oneofs in the request, and body /
+// URI / HEADER, messages bound to FORM, FORM fields on GET, real oneofs in the
+// request, and body /
 // response_body selectors that are not top-level fields.
 func TestBindingLocationKindValidation(t *testing.T) {
 	set := testutil.LoadDescriptorSet(t, "testdata/pb/invalid_binding.pb")
@@ -67,6 +68,15 @@ func TestBindingLocationKindValidation(t *testing.T) {
 				return err
 			},
 			wantErr: "method `InvalidService.QueryTimestamp` field `since` of type `message` cannot be bound to QUERY: only scalar and enum types are supported there. File: `invalid_binding.proto`, Message: `QueryTimestampRequest`",
+		},
+		{
+			name:   "message bound to FORM",
+			method: "FormMessage",
+			invoke: func(method *protogen.Method) error {
+				_, err := parser.FormParams(method)
+				return err
+			},
+			wantErr: "method `InvalidService.FormMessage` field `inner` of type `message` cannot be bound to FORM: only scalar, enum and bytes types are supported there. File: `invalid_binding.proto`, Message: `FormMessageRequest`",
 		},
 		{
 			name:   "FORM on GET",

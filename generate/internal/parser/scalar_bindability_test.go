@@ -93,7 +93,7 @@ func scalarBindabilityDecision(t *testing.T, m *protogen.Method, field *protogen
 
 	params, err := collect(&method, string(f.Desc.Name()))
 	if err != nil {
-		if !strings.Contains(err.Error(), "only scalar and enum types") {
+		if !strings.Contains(err.Error(), "cannot be bound to") {
 			t.Fatalf("%s.%s: unexpected error: %v", m.Input.Desc.Name(), f.Desc.Name(), err)
 		}
 		return "reject"
