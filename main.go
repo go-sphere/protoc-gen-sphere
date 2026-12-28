@@ -10,7 +10,7 @@ import (
 	"google.golang.org/protobuf/types/pluginpb"
 )
 
-const version = "0.1.0-rc.1"
+const version = "0.1.0-rc.2"
 
 var (
 	showVersion = flag.Bool("version", false, "print the version and exit")
