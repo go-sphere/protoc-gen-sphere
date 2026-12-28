@@ -10,6 +10,11 @@
 
 ### Changed
 
+- **BREAKING**: the Swagger docs name a `HEADER` parameter as
+  protoc-gen-sphere-binding now binds it: `last_event_id` is documented as
+  `last-event-id`. A `header:"..."` tag in `(sphere.binding.tags)` replaces that
+  name; it used to be ignored here, so the docs named a header the handler did
+  not read. Upgrade both generators together.
 - **BREAKING**: a `map` or `message` field bound to `FORM` fails generation,
   unless a `field_binder` reads the message; the
   form decoder of `stdx` no longer reads nested keys. Flatten the fields, or use

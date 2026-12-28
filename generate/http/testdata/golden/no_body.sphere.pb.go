@@ -39,7 +39,8 @@ type NoBodyServiceHTTPServer interface {
 // @Accept json
 // @Produce json
 // @Param Authorization header string false "Bearer token"
-// @Param auth_token header string false "auth_token"
+// @Param auth-token header string false "auth-token"
+// @Param legacy_token header string false "legacy_token"
 // @Param id path integer true "id"
 // @Param filter query string false "filter"
 // @Success 200 {object} httpz.DataResponse[GetItemResponse]

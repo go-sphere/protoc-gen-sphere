@@ -44,7 +44,7 @@ type StreamServiceHTTPServer interface {
 // @Accept json
 // @Produce text/event-stream
 // @Param Authorization header string false "Bearer token"
-// @Param last_event_id header string false "last_event_id"
+// @Param last-event-id header string false "last-event-id"
 // @Param topic path string true "topic"
 // @Param limit query integer false "limit"
 // @Success 200 {object} WatchResponse "server-sent events stream of this message; terminated by a done or error event"

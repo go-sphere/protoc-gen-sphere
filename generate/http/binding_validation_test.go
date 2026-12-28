@@ -206,8 +206,8 @@ func TestQueryParamsGETAllowsHeader(t *testing.T) {
 	if err != nil {
 		t.Fatalf("HeaderParams: %v", err)
 	}
-	if len(headers) != 1 || headers[0].Name != "auth_token" {
-		t.Fatalf("headers = %+v, want auth_token", headers)
+	if len(headers) != 2 || headers[0].Name != "auth-token" || headers[1].Name != "legacy_token" {
+		t.Fatalf("headers = %+v, want auth-token and the tagged legacy_token", headers)
 	}
 }
 

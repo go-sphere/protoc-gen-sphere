@@ -38,7 +38,7 @@ type BindingServiceHTTPServer interface {
 // @Accept json
 // @Produce json
 // @Param Authorization header string false "Bearer token"
-// @Param header_token header string false "header_token"
+// @Param header-token header string false "header-token"
 // @Param path_id path string true "path_id"
 // @Param q1 query string false "q1"
 // @Param q2 query integer false "q2"

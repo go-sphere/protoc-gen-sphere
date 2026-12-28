@@ -44,7 +44,7 @@ type IntegrationServiceHTTPServer interface {
 // @Accept json
 // @Produce json
 // @Param Authorization header string false "Bearer token"
-// @Param request_id header string false "request_id"
+// @Param request-id header string false "request-id"
 // @Param tenant_id path string true "tenant_id"
 // @Param request body CreateItemRequest true "request body"
 // @Success 200 {object} httpz.DataResponse[ItemResponse]

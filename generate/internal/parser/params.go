@@ -3,7 +3,9 @@ package parser
 import (
 	"fmt"
 	"maps"
+	"reflect"
 	"slices"
+	"strings"
 
 	bindingpb "github.com/go-sphere/binding/sphere/binding"
 	"google.golang.org/protobuf/compiler/protogen"
@@ -29,24 +31,41 @@ type FieldBinder struct {
 	SwaggerType string
 }
 
+// HeaderParams returns the fields of m's request bound to HEADER. Name is the
+// header name, as in the struct tag protoc-gen-sphere-binding writes.
 func HeaderParams(m *protogen.Method) ([]ParamsField, error) {
 	var fields []ParamsField
 	for _, field := range m.Input.Fields {
 		if isRealOneofMember(field) {
 			continue
 		}
-		name := string(field.Desc.Name())
 		if checkBindingLocation(m.Input, field, bindingpb.BindingLocation_BINDING_LOCATION_HEADER) {
 			if err := checkScalarBindable(m, field, "HEADER"); err != nil {
 				return nil, err
 			}
 			fields = append(fields, ParamsField{
-				Name:  name,
+				Name:  headerName(field),
 				Field: field,
 			})
 		}
 	}
 	return fields, nil
+}
+
+// headerName returns the header field binds to: the name of a header tag in
+// (sphere.binding.tags), or the field name with hyphens for underscores. nginx
+// drops a request header with an underscore by default.
+//
+// Mirrors headerName and the tag order of extractField in
+// protoc-gen-sphere-binding (generate/binding/tagger.go): the last tag wins.
+func headerName(field *protogen.Field) string {
+	name := strings.ReplaceAll(string(field.Desc.Name()), "_", "-")
+	for _, tag := range proto.GetExtension(field.Desc.Options(), bindingpb.E_Tags).([]string) {
+		if value, ok := reflect.StructTag(tag).Lookup("header"); ok {
+			name, _, _ = strings.Cut(value, ",")
+		}
+	}
+	return name
 }
 
 func URIParams(m *protogen.Method, route string) ([]ParamsField, error) {

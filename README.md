@@ -435,7 +435,8 @@ Fields can be bound to different parts of the HTTP request using sphere binding 
 - `BINDING_LOCATION_JSON`: JSON request body (default)
 - `BINDING_LOCATION_QUERY`: Query parameters
 - `BINDING_LOCATION_URI`: Path parameters
-- `BINDING_LOCATION_HEADER`: HTTP headers
+- `BINDING_LOCATION_HEADER`: HTTP headers. The header name is the field name with hyphens for underscores
+  (`last_event_id` reads `Last-Event-ID`); a `header:"..."` tag in `(sphere.binding.tags)` replaces it
 - `BINDING_LOCATION_FORM`: Form / multipart form data; only on methods with a body (`FORM` on `GET`, `HEAD`,
   `DELETE` or `OPTIONS` is a generation-time error, because not every httpx adapter reads form values from the query
   string; use `QUERY` there)
